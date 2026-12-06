@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Generador de cuestionarios Likert</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <style>
+    :root{
+      --bg:#f7f4ff;
+      --bg2:#fff8fb;
+      --panel:#ffffff;
+      --panel2:#f6fffb;
+      --text:#2f3351;
+      --muted:#6d7694;
+      --primary:#8c7cf0;
+      --primary2:#b4a6ff;
+      --accent:#ffb9d6;
+      --accent2:#c2f3e8;
+      --line:#e8e4f9;
+      --ok:#43b89d;
+      --warn:#f59a60;
+      --shadow:0 14px 35px rgba(120,106,185,.14);
+      --radius:18px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: "Segoe UI", Inter, Arial, sans-serif;
+      color:var(--text);
+      background:linear-gradient(135deg,var(--bg),#eefcf8 40%, var(--bg2));
+    }
+    .app-shell{
+      max-width:1400px;
+      margin:0 auto;
+      padding:24px;
+      display:grid;
+      grid-template-columns: 300px 1fr;
+      gap:22px;
+      min-height:100vh;
+    }
+    .side{
+      position:sticky;
+      top:16px;
+      align-self:start;
+      background:rgba(255,255,255,.88);
+      backdrop-filter: blur(6px);
+      border:1px solid rgba(255,255,255,.6);
+      box-shadow:var(--shadow);
+      border-radius:26px;
+      padding:22px;
+    }
+    .brand{
+      display:flex;
+      align-items:center;
+      gap:14px;
+      margin-bottom:12px;
+    }
+    .brand-badge{
+      width:56px;height:56px;border-radius:16px;
+      background:linear-gradient(135deg,var(--primary),var(--accent));
+      display:grid;place-items:center;color:#fff;font-size:30px;
+      box-shadow:0 10px 25px rgba(140,124,240,.28);
+    }
+    .brand h1{font-size:22px;line-height:1.1;margin:0}
+    .brand small{display:block;color:var(--muted);margin-top:4px}
+    .mode-tabs{display:flex;gap:8px;margin:14px 0 18px;flex-wrap:wrap}
+    .mode-tabs button, .pill{
+      border:none;background:#f2f0ff;color:var(--text);padding:10px 13px;border-radius:999px;cursor:pointer;font-weight:600;
+    }
+    .mode-tabs button.active{background:linear-gradient(135deg,var(--primary),#a28ef8);color:#fff}
+    .steps-title{font-size:13px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin:16px 0 8px}
+    .stepper{
+      position:relative;
+      padding:10px 0 16px 6px;
+    }
+    .stepper::before{
+      content:"";position:absolute;left:15px;top:12px;bottom:20px;width:2px;background:linear-gradient(var(--line), #d8efe8);
+    }
+    .step{
+      position:relative;
+      display:flex;align-items:flex-start;gap:12px;
+      padding:10px 0;
+      cursor:pointer;
+    }
+    .dot{
+      width:20px;height:20px;border-radius:50%;
+      border:3px solid #d5d0f4;background:#fff;flex:none;position:relative;z-index:1;
+    }
+    .step.active .dot,.step.done .dot{border-color:var(--primary);background:var(--primary)}
+    .step.done .dot::after{content:"✓";color:#fff;position:absolute;inset:0;display:grid;place-items:center;font-size:12px;font-weight:700}
+    .step .label{font-weight:700;font-size:15px}
+    .step .sub{font-size:13px;color:var(--muted);margin-top:2px}
+    .pencil-track{
+      margin-top:6px;background:#f9f7ff;border:1px dashed #ddd4ff;border-radius:16px;padding:12px 14px;
+    }
+    .pencil-header{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:14px;margin-bottom:10px}
+    .pencil-line{height:10px;background:#ece7ff;border-radius:999px;position:relative;overflow:hidden}
+    .pencil-progress{position:absolute;left:0;top:0;bottom:0;width:10%;background:linear-gradient(90deg,var(--accent),var(--primary2));border-radius:999px}
+    .pencil-icon{position:absolute;top:50%;transform:translate(-50%,-50%);left:10%;font-size:20px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.12))}
+    .side-note{margin-top:18px;padding:14px;border-radius:18px;background:linear-gradient(135deg,#fff6fb,#f2fffb);border:1px solid #f0e7ff;color:#5e6582;font-size:13px;line-height:1.5}
+
+    .main{
+      display:grid;grid-template-columns: 1.2fr 1fr;gap:22px;
+    }
+    .panel{
+      background:rgba(255,255,255,.92);
+      backdrop-filter: blur(5px);
+      border-radius:26px;
+      box-shadow:var(--shadow);
+      border:1px solid rgba(255,255,255,.7);
+      overflow:hidden;
+    }
+    .panel-header{
+      padding:22px 24px;border-bottom:1px solid var(--line);
+      display:flex;justify-content:space-between;align-items:flex-start;gap:12px;
+      background:linear-gradient(135deg, rgba(180,166,255,.18), rgba(255,185,214,.12));
+    }
+    .panel-header h2{margin:0 0 6px;font-size:22px}
+    .panel-header p{margin:0;color:var(--muted);font-size:14px;line-height:1.45}
+    .panel-body{padding:22px 24px}
+    .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+    .field{margin-bottom:15px}
+    label.lbl{display:block;font-size:14px;font-weight:700;margin-bottom:8px}
+    input[type="text"],input[type="email"],textarea,select{
+      width:100%;padding:13px 14px;border:1.5px solid #dddaf6;border-radius:14px;background:#fff;font:inherit;color:var(--text);
+      outline:none;transition:.18s ease;
+    }
+    textarea{min-height:110px;resize:vertical}
+    input:focus,textarea:focus,select:focus{border-color:var(--primary);box-shadow:0 0 0 4px rgba(140,124,240,.12)}
+    .checkline,.radioline{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid #ebe7fb;border-radius:14px;background:#fff}
+    .hint{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.45}
+    .section-card{
+      border:1px solid #ede9fd;background:linear-gradient(180deg,#fff,#fcfbff);
+      border-radius:20px;padding:18px;margin-bottom:16px;
+    }
+    .section-card h3{margin:0 0 6px;font-size:18px}
+    .section-card .mini{font-size:13px;color:var(--muted);margin-bottom:14px}
+    .options-list,.items-list{display:flex;flex-direction:column;gap:10px}
+    .option-row,.item-row,.indicator-row{
+      display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;
+      background:#fff;border:1px solid #ece8fb;border-radius:14px;padding:12px;
+    }
+    .option-row .text,.item-row .text,.indicator-row .text{font-size:14px;line-height:1.4}
+    .btn,button{
+      font:inherit;
+    }
+    .btn{
+      background:linear-gradient(135deg,var(--primary),#a390ff);
+      color:#fff;border:none;border-radius:14px;padding:11px 16px;font-weight:700;cursor:pointer;box-shadow:0 10px 20px rgba(140,124,240,.2);
+    }
+    .btn.secondary{background:#f3f0ff;color:#544f78;box-shadow:none}
+    .btn.ghost{background:#fff;color:#5c6387;border:1px solid #e7e2fb;box-shadow:none}
+    .btn.success{background:linear-gradient(135deg,var(--ok),#79d4bd)}
+    .btn.warn{background:linear-gradient(135deg,var(--warn),#f8b182)}
+    .btn.small{padding:8px 12px;border-radius:12px;font-size:13px}
+    .toolbar{display:flex;flex-wrap:wrap;gap:10px}
+    .inline{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .hr{height:1px;background:var(--line);margin:18px 0}
+    .likert-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
+    .likert-card{
+      border:2px solid #ece8fb;border-radius:18px;padding:15px;background:#fff;cursor:pointer;transition:.18s ease;
+    }
+    .likert-card.active{border-color:var(--primary);box-shadow:0 0 0 5px rgba(140,124,240,.09)}
+    .likert-visual{display:flex;justify-content:center;gap:8px;align-items:flex-end;min-height:78px;margin-bottom:10px}
+    .bubble{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#f0eeff;border:2px solid #d8d2ff;font-weight:700}
+    .star{font-size:26px;line-height:1}
+    .face{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#fff5d9;border:2px solid #ffd271;font-size:22px}
+    .card-title{font-weight:700;margin-bottom:3px}
+    .small{font-size:12px;color:var(--muted)}
+    .builder-only,.respondent-only{display:none}
+    .show-builder .builder-only{display:block}
+    .show-respondent .respondent-only{display:block}
+
+    /* Questionnaire preview */
+    .preview-wrap{
+      background:#fff;border:1px solid #ede9fb;border-radius:22px;padding:22px;
+    }
+    .print-page{
+      max-width:850px;margin:0 auto;background:#fff;color:#222;padding:22px;border:1px solid #ddd;border-radius:8px;
+      box-shadow:0 10px 25px rgba(0,0,0,.06);
+    }
+    .print-head{text-align:center;margin-bottom:10px}
+    .print-head .uni{font-weight:700;font-size:18px}
+    .print-head .fac{font-size:14px;margin-top:4px}
+    .print-head .title{font-weight:700;font-size:18px;margin-top:10px;line-height:1.35}
+    .print-head .subtitle{font-size:12.5px;margin-top:6px;line-height:1.45}
+    .block{
+      border:1px solid #bbb;border-radius:4px;padding:10px 12px;margin:12px 0;background:#fff;
+    }
+    .block h4{margin:0 0 8px;font-size:15px;text-align:center}
+    .socio-row{display:grid;grid-template-columns:32px 1fr;gap:8px;margin:8px 0;align-items:start;font-size:13px}
+    .choices{display:flex;gap:18px;flex-wrap:wrap;margin-top:4px}
+    .choice{display:flex;gap:6px;align-items:center}
+    .checkbox-box,.radio-box{width:14px;height:14px;border:1px solid #555;display:inline-block;flex:none}
+    .radio-box{border-radius:50%}
+    table.survey-table{width:100%;border-collapse:collapse;margin-top:10px}
+    table.survey-table th,table.survey-table td{border:1px solid #666;padding:8px;vertical-align:middle;font-size:12px}
+    table.survey-table th{background:#f5f5f5;text-align:center}
+    table.survey-table .statement{width:50%;font-size:13px;line-height:1.4}
+    .likert-head{font-size:11px;font-weight:600}
+    .tiny-center{text-align:center}
+    .num-circle{display:inline-grid;place-items:center;width:28px;height:28px;border:1px solid #888;border-radius:50%;font-size:12px;margin-bottom:3px}
+    .preview-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+
+    /* Respondent mode */
+    .respondent-view .panel-body{padding-top:18px}
+    .survey-top{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+    .progress-card{border:1px solid #ece6ff;border-radius:18px;padding:14px;background:linear-gradient(135deg,#fff,#faf8ff)}
+    .progress-bar{height:12px;background:#efebff;border-radius:999px;position:relative;overflow:hidden;margin-top:8px}
+    .progress-bar > span{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--accent),var(--primary));width:0%;border-radius:999px}
+    .pencil-mini{position:relative;display:flex;align-items:center;gap:10px}
+    .survey-card{border:1px solid #ebe6ff;border-radius:22px;padding:18px;background:linear-gradient(180deg,#fff,#fcfbff)}
+    .question-title{font-size:20px;font-weight:800;line-height:1.35;margin-bottom:8px}
+    .question-sub{font-size:14px;color:var(--muted);margin-bottom:15px}
+    .answer-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+    .answer-option{border:2px solid #ece8fb;border-radius:20px;padding:16px 12px;text-align:center;background:#fff;cursor:pointer;transition:.18s}
+    .answer-option.active{border-color:var(--primary);box-shadow:0 0 0 4px rgba(140,124,240,.1);transform:translateY(-2px)}
+    .answer-option .big{font-size:34px;font-weight:800;line-height:1;margin-bottom:8px;color:#5846b3}
+    .answer-option .icon{font-size:30px;margin-bottom:8px}
+    .answer-option .txt{font-size:14px;font-weight:700}
+    .respond-nav{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:16px}
+    .meta-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+    .toast{position:fixed;right:18px;bottom:18px;background:#2e3553;color:#fff;padding:12px 15px;border-radius:14px;box-shadow:0 15px 35px rgba(0,0,0,.25);opacity:0;transform:translateY(12px);pointer-events:none;transition:.22s}
+    .toast.show{opacity:1;transform:translateY(0)}
+
+    @media (max-width: 1100px){
+      .app-shell{grid-template-columns:1fr}
+      .main{grid-template-columns:1fr}
+      .side{position:static}
+    }
+    @media (max-width: 700px){
+      .grid-2,.grid-3{grid-template-columns:1fr}
+      .panel-header{flex-direction:column}
+      .answer-grid{grid-template-columns:repeat(2,1fr)}
+    }
+    @media print{
+      body{background:#fff}
+      .side,.builder-only,.respondent-only .preview-actions,.mode-tabs,.toolbar{display:none !important}
+      .app-shell,.main{display:block;padding:0}
+      .panel{box-shadow:none;border:none}
+      .print-page{box-shadow:none;border:none}
+    }
+
+    [hidden]{display:none!important}
+    .main{grid-template-columns:minmax(0,1fr);align-content:start;min-width:0}
+    .wizard-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:18px;border-top:1px solid var(--line)}
+    .wizard-nav button:disabled{opacity:.4;cursor:default;box-shadow:none}
+    .pencil-progress,.pencil-icon{transition:width .5s ease,left .5s ease}
+    .pencil-line{overflow:visible}
+    .step.active .label{color:#7059c7}
+    .section-card.wizard-page{animation:appear .24s ease-out}
+    @keyframes appear{from{opacity:.3;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+    @media print{#builderPanel,#databasePanel,.respondent-view,.panel-header,.wizard-nav{display:none!important}#previewPanel{display:block!important}.preview-wrap{padding:0;border:0}}
+  
+.app-shell{display:flex;flex-direction:column;max-width:1250px;gap:20px}.side{position:static;align-self:stretch;padding:22px 28px}.brand h1{font-size:26px}.brand{margin-bottom:14px}.mode-tabs{margin:12px 0}.stepper{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:8px 0}.stepper::before{display:none}.step{background:#f9f7ff;border:1px solid #e8e2fa;border-radius:16px;padding:13px 10px;flex-direction:column;gap:8px;min-width:0}.step.active{background:#eee8ff;border-color:#a698ec}.step .label{font-size:14px}.step .sub{font-size:12px}.side-note{display:none}.pencil-track{margin-top:12px}.main{display:grid}.likert-gallery{grid-template-columns:repeat(auto-fit,minmax(255px,1fr))}.likert-visual{gap:4px;min-height:60px}.likert-visual img{width:19%;max-width:56px;height:auto}.tree-variable{border:1px solid #dcd3f8;border-radius:18px;padding:16px;margin:12px 0;background:#f8f5ff}.tree-dimension{border-left:3px solid #b5d9cb;padding:10px 12px;margin:12px 0;background:#fff;border-radius:12px}.tree-indicator{background:#f4faf7;padding:12px;margin:9px 0;border-radius:12px}.tree-heading{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.tree-heading input{flex:1;min-width:130px}.tree-item{display:flex;gap:8px;align-items:center;margin:8px 0}.tree-item textarea{min-height:64px;flex:1}.tree-item button{flex:none}.tree-tag{font-size:12px;font-weight:700;color:#6654a5}.tree-tools{margin:12px 0}.answer-option img{width:100%;max-width:115px;height:auto}.answer-grid{grid-template-columns:repeat(5,minmax(0,1fr))}@media(max-width:750px){.stepper{display:flex;overflow-x:auto}.step{min-width:145px}.app-shell{padding:10px}.side{padding:16px}.answer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tree-item{flex-wrap:wrap}.tree-item textarea{min-width:180px}}
+
+.demo-presets{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin:14px 0 22px}.demo-tile{display:flex;flex-direction:column;text-align:left;gap:8px;min-height:158px;padding:16px;border:1.5px solid #e4ddf3;border-radius:18px;background:#faf8ff;color:var(--text);cursor:pointer;transition:.2s}.demo-tile:hover{transform:translateY(-2px);border-color:#ad97df}.demo-tile.chosen{background:#e8f7ef;border-color:#79bba6}.demo-tile:nth-child(3n+2):not(.chosen){background:#fff3f7}.demo-tile:nth-child(3n):not(.chosen){background:#eef7ff}.demo-tile .symbol{font-size:24px}.demo-tile strong{font-size:15px}.demo-tile .tile-action{font-weight:700;font-size:12px;color:#785bb7;margin-top:auto}.demo-tile.chosen .tile-action{color:#297c62}.demo-tile:disabled{cursor:default;opacity:.8}.demo-editor{padding:18px;background:#faf8ff;border:1px solid #e8e1f7;border-radius:18px}.demo-editor[hidden]{display:none}.demo-list-actions{display:flex;gap:8px;flex-wrap:wrap}.demo-tile:focus-visible{outline:3px solid #a390e0;outline-offset:2px}
+</style>
+</head>
+<body>
+  <div class="app-shell" id="appRoot">
+    <aside class="side">
+      <div class="brand">
+        <div class="brand-badge">✏️</div>
+        <div>
+          <h1 id="appMainTitle">Generador de cuestionarios Likert</h1>
+          <small>Creador y formulario en una sola app</small>
+        </div>
+      </div>
+
+      <div class="mode-tabs">
+        <button id="modeBuilderBtn" class="active">Crear cuestionario</button>
+        <button id="modeRespondBtn">Responder cuestionario</button><button id="modeDataBtn">Respuestas</button>
+      </div>
+
+      <div class="steps-title">Ruta del cuestionario</div>
+      <div class="stepper" id="stepper">
+        <div class="step active" data-step="1"><div class="dot"></div><div><div class="label">1. Inicio, presentación y confidencialidad</div><div class="sub">Datos base del estudio y aviso legal</div></div></div>
+        <div class="step" data-step="2"><div class="dot"></div><div><div class="label">2. Datos generales</div><div class="sub">Preguntas sociodemográficas</div></div></div>
+        <div class="step" data-step="3"><div class="dot"></div><div><div class="label">3. Indicadores e ítems</div><div class="sub">Variables, dimensiones e indicadores</div></div></div>
+        <div class="step" data-step="4"><div class="dot"></div><div><div class="label">4. Escala Likert (1 a 5)</div><div class="sub">Tipo de escala y estilo visual</div></div></div>
+        <div class="step" data-step="5"><div class="dot"></div><div><div class="label">5. Vista final</div><div class="sub">Cuestionario listo para usar</div></div></div>
+      </div>
+
+      <div class="pencil-track">
+        <div class="pencil-header"><span>Avance de navegación</span><span id="pencilPercent">20%</span></div>
+        <div class="pencil-line"><div class="pencil-progress" id="pencilProgress"></div><div class="pencil-icon" id="pencilIcon">✏️</div></div>
+      </div>
+
+      <div class="side-note">
+        <strong>Tip:</strong> esta app está pensada para que el investigador configure el cuestionario y luego el participante solo responda de forma simple, visual y rápida.
+      </div>
+    </aside>
+
+    <main class="main show-builder" id="mainMode">
+      <section class="panel builder-only" id="builderPanel">
+        <div class="panel-header">
+          <div>
+            <h2>Panel de creación</h2>
+            <p>Llena los datos paso a paso y la app generará la estructura del cuestionario y la vista final para responder.</p>
+          </div>
+          <div class="toolbar">
+            <button class="btn secondary small" id="btnLoadDemo">Cargar ejemplo</button>
+            <button class="btn ghost small" id="btnSaveConfig">Guardar configuración</button>
+            <button class="btn ghost small" id="btnResetAll">Limpiar todo</button>
+          </div>
+        </div>
+        <div class="panel-body">
+
+          <div class="section-card" id="section1">
+            <h3>1. Inicio o presentación y confidencialidad</h3>
+            <div class="mini">Aquí defines el nombre del cuestionario, la presentación y el texto de confidencialidad.</div>
+            <div class="field">
+              <label class="lbl">Título principal de la app</label>
+              <select id="titleAppSelect">
+                <option value="Generador de cuestionarios Likert">Generador de cuestionarios Likert</option>
+                <option value="Creador de cuestionarios">Creador de cuestionarios</option>
+              </select>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label class="lbl">Título del cuestionario</label>
+                <input type="text" id="studyTitle" placeholder="Ej.: Calidad digital y productividad del personal administrativo" />
+              </div>
+              <div class="field">
+                <label class="lbl">Facultad</label>
+                <input type="text" id="faculty" placeholder="Ej.: Facultad de Administración y Turismo" />
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label class="lbl">Responsable de la investigación</label>
+                <input type="text" id="responsible" placeholder="Nombre del investigador o grupo" />
+              </div>
+              <div class="field">
+                <label class="lbl">Contacto</label>
+                <input type="text" id="contact" placeholder="correo@universidad.edu.pe / teléfono" />
+              </div>
+            </div>
+            <div class="field">
+              <label class="lbl">Texto de presentación</label>
+              <textarea id="presentationText" placeholder="Escribe una breve presentación. Ej.: Estimado participante: el presente cuestionario tiene fines académicos y busca recopilar información... "></textarea>
+              <div class="hint">Puedes escribir libremente qué deseas poner en la presentación del cuestionario.</div>
+            </div>
+            <div class="grid-2">
+              <div class="section-card" style="margin:0">
+                <h3 style="font-size:16px">Confidencialidad</h3>
+                <div class="field">
+                  <div class="checkline"><input type="checkbox" id="includeConf" checked /><div><strong>Incluir aviso de confidencialidad</strong><div class="hint">Se mostrará antes de responder el cuestionario.</div></div></div>
+                </div>
+                <div class="field">
+                  <div class="checkline"><input type="checkbox" id="requireConsent" checked /><div><strong>Pedir aceptación antes de responder</strong><div class="hint">Las preguntas quedarán bloqueadas hasta aceptar.</div></div></div>
+                </div>
+                <div class="field">
+                  <label class="lbl">Texto adicional de confidencialidad (opcional)</label>
+                  <textarea id="confExtra" placeholder="Ej.: Los datos serán usados solo con fines académicos y se conservarán de forma reservada."></textarea>
+                </div>
+              </div>
+              <div class="section-card" style="margin:0">
+                <h3 style="font-size:16px">Normas que se citan</h3>
+                <div class="field">
+                  <div class="checkline"><input type="checkbox" class="law-check" value="dl604" checked /><div><strong>Decreto Legislativo N.° 604</strong>: ley de organización y funciones del Instituto Nacional de Estadística e Informática, que cautela la confidencialidad de la información estadística.</div></div>
+                </div>
+                <div class="field">
+                  <div class="checkline"><input type="checkbox" class="law-check" value="secret" checked /><div><strong>Secreto estadístico</strong>: la información individual no se divulga y solo se utiliza para fines autorizados.</div></div>
+                </div>
+                <div class="field">
+                  <div class="checkline"><input type="checkbox" class="law-check" value="ley29733" checked /><div><strong>Ley N.° 29733</strong>: Ley de Protección de Datos Personales y su reglamento; el uso de los datos requiere consentimiento.</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-card" id="section2">
+            <h3>2. Datos generales</h3>
+            <div class="mini">Agrega preguntas sociodemográficas para describir a la muestra: edad, sexo, ocupación, años de experiencia, etc.</div>
+            <h4 style="margin-bottom:4px">Elige las preguntas que necesitas</h4><div class="hint">Selecciona una tarjeta para agregarla con sus opciones listas. Después puedes editarla o eliminarla.</div>
+            <div class="demo-presets" id="demoPresets"></div>
+            <div class="demo-editor" id="demoEditor" hidden>
+            <h4 id="demoEditorTitle" style="margin-top:0">Pregunta propia</h4>
+            <div class="grid-2">
+              <div class="field">
+                <label class="lbl">Texto de la pregunta</label>
+                <input type="text" id="demoQuestionLabel" placeholder="Ej.: Sexo" />
+              </div>
+              <div class="field">
+                <label class="lbl">Tipo de respuesta</label>
+                <select id="demoQuestionType">
+                  <option value="single">Selección única</option>
+                  <option value="multi">Selección múltiple</option>
+                  <option value="text">Respuesta corta</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label class="lbl">Opciones (una por línea, si corresponde)</label>
+              <textarea id="demoQuestionOptions" placeholder="Femenino&#10;Masculino&#10;Prefiero no responder"></textarea>
+            </div>
+            <div class="toolbar">
+              <button class="btn small" id="btnAddDemoQuestion">Guardar pregunta</button><button class="btn ghost small" id="cancelDemoEdit" type="button">Cancelar</button>
+            </div>
+            </div>
+            <div class="hr"></div>
+            <div class="items-list" id="demographicsList"></div>
+          </div>
+
+          <div class="section-card" id="section3">
+            <h3>3. Indicadores e ítems</h3>
+            <div class="mini">Cada ítem debe quedar redactado como afirmación, en primera persona y en tiempo presente.</div>
+            <div class="toolbar tree-tools"><button class="btn" id="addVariable">＋ Agregar variable</button><span class="pill" id="treeCount"></span></div>
+            <div id="variableTree"></div>
+            <div class="hint">Agrega tantas variables, dimensiones, indicadores e ítems como necesites. Las sugerencias son editables; revisa su redacción y pertinencia antes de aplicar el instrumento.</div>
+            <div id="indicatorList" hidden></div>
+          </div>
+
+          <div class="section-card" id="section4">
+            <h3>4. Escala Likert (1 a 5)</h3>
+            <div class="mini">Elige el significado de la escala y cómo quieres que la vea el participante.</div>
+            <div class="grid-2">
+              <div class="field">
+                <label class="lbl">Tipo de escala</label>
+                <select id="likertType"></select>
+              </div>
+              <div class="field">
+                <label class="lbl">Estilo visual</label>
+                <select id="likertStyle">
+                  <option value="circles">Círculos numerados</option>
+                  <option value="faces">Caritas</option>
+                  <option value="stars">Estrellas</option>
+                  <option value="cards">Tarjetas suaves</option><option value="bars">Barras de intensidad</option><option value="hearts">Corazones acumulativos</option><option value="battery">Batería progresiva</option><option value="dots">Puntos acumulativos</option><option value="gauge">Medidor de nivel</option><option value="blocks">Bloques de progreso</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label class="lbl">Vista referencial del estilo</label>
+              <div class="likert-gallery" id="likertGallery"></div>
+            </div>
+          </div>
+          <div class="wizard-nav"><button class="btn secondary" id="wizardPrev">← Anterior</button><span id="wizardCount" class="small"></span><button class="btn" id="wizardNext">Siguiente →</button></div>
+        </div>
+      </section>
+
+      <section class="panel" id="previewPanel">
+        <div class="panel-header">
+          <div>
+            <h2 id="previewTitle">Vista final del cuestionario</h2>
+            <p>Esta es la presentación final, similar a un anexo académico, y también sirve como base para la vista de respuesta.</p>
+          </div>
+          <div class="preview-actions">
+            <button class="btn secondary small" id="previewBack">← Anterior</button><button class="btn success small" id="previewRespond">Responder cuestionario</button><button class="btn success small" id="btnBuildPreview">Actualizar vista final</button>
+            <button class="btn ghost small" id="btnExportPNG">Descargar vista en imagen</button>
+            <button class="btn ghost small" id="btnPrint">Imprimir / PDF</button>
+            <button class="btn warn small" id="btnExportExcel">Descargar respuestas Excel</button>
+          </div>
+        </div>
+        <div class="panel-body preview-wrap">
+          <div class="print-page" id="printPage"></div>
+        </div>
+      </section>
+
+      <!-- Respondent panel -->
+      <section class="panel respondent-only respondent-view">
+        <div class="panel-header">
+          <div>
+            <h2>Responder cuestionario</h2>
+            <p>Vista simple para el participante. Solo debe completar sus datos generales y luego responder cada afirmación.</p>
+          </div>
+          <div class="toolbar">
+            <button class="btn ghost small" id="btnBackToBuilder">Volver a crear</button>
+            <button class="btn success small" id="btnSaveResponse">Guardar respuesta</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div id="respondentContainer"></div>
+        </div>
+      </section>
+
+      <section class="panel" id="databasePanel" hidden>
+        <div class="panel-header">
+          <div>
+            <h2>Base local de respuestas</h2>
+            <p>Las respuestas se guardan en el navegador de forma local. Puedes exportarlas a Excel cuando desees.</p>
+          </div>
+          <div class="toolbar">
+            <button class="btn success small" id="dataExcel">Descargar Excel</button><button class="btn ghost small" id="btnRefreshTable">Actualizar tabla</button>
+            <button class="btn warn small" id="btnDeleteResponses">Borrar respuestas guardadas</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div id="responsesTableWrap"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const state = {
+      mode: 'builder',
+      wizardStep: 1,
+      currentRespondIndex: 0,
+      config: {
+        appTitle: 'Generador de cuestionarios Likert',
+        studyTitle: '',
+        faculty: '',
+        responsible: '',
+        contact: '',
+        presentationText: '',
+        includeConf: true,
+        requireConsent: true,
+        confExtra: '',
+        laws: ['dl604','secret','ley29733'],
+        demographics: [],
+        indicators: [],
+        likertType: 'agreement',
+        likertStyle: 'circles'
+      },
+      responses: [],
+      currentResponse: {
+        participantCode: '',
+        consent: false,
+        demographics: {},
+        answers: {}
+      }
+    };
+
+    const LIKERT_SETS = {
+      agreement: ['Totalmente en desacuerdo','En desacuerdo','Ni de acuerdo ni en desacuerdo','De acuerdo','Totalmente de acuerdo'],
+      frequency: ['Nunca','Casi nunca','A veces','Casi siempre','Siempre'],
+      satisfaction: ['Muy insatisfecho(a)','Insatisfecho(a)','Neutral','Satisfecho(a)','Muy satisfecho(a)'],
+      intention: ['Definitivamente no','Probablemente no','No estoy seguro(a)','Probablemente sí','Definitivamente sí'],
+      custom: ['1','2','3','4','5']
+    };
+
+    const LIKERT_TITLES = {
+      agreement: 'Grado de acuerdo',
+      frequency: 'Frecuencia',
+      satisfaction: 'Satisfacción',
+      intention: 'Intención',
+      custom: 'Escala básica 1 a 5'
+    };
+
+    const STYLE_ICONS = {
+      faces: ['😟','🙁','😐','🙂','😄'],
+      stars: ['★','★★','★★★','★★★★','★★★★★'],
+      cards: ['1','2','3','4','5'],
+      circles: ['1','2','3','4','5']
+    };
+
+    const $ = s => document.querySelector(s);
+    const $$ = s => Array.from(document.querySelectorAll(s));
+
+    function showToast(msg){
+      const t = $('#toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(()=>t.classList.remove('show'),2600);
+    }
+
+    function persist(){
+      localStorage.setItem('likertAppConfig_v2', JSON.stringify(state.config));
+      localStorage.setItem('likertAppResponses_v2', JSON.stringify(state.responses));
+    }
+
+    function loadPersisted(){
+      const cfg = localStorage.getItem('likertAppConfig_v2');
+      const resp = localStorage.getItem('likertAppResponses_v2');
+      if(cfg){
+        try{ Object.assign(state.config, JSON.parse(cfg)); }catch(e){}
+      }
+      if(resp){
+        try{ state.responses = JSON.parse(resp) || []; }catch(e){}
+      }
+    }
+
+    function setMode(mode){
+      state.mode = mode;
+      $('#mainMode').classList.toggle('show-builder', mode==='builder');
+      $('#mainMode').classList.toggle('show-respondent', mode==='respondent');
+      $('#modeBuilderBtn').classList.toggle('active', mode==='builder');
+      $('#modeRespondBtn').classList.toggle('active', mode==='respondent');
+      $('#modeDataBtn').classList.toggle('active', mode==='data');
+      if(mode==='respondent') buildRespondentView();
+      if(mode==='data') renderResponsesTable();
+      renderStepper();
+    }
+    function goStep(n){
+      state.wizardStep=Math.max(1,Math.min(5,n));
+      if(state.wizardStep===5) buildPreview();
+      setMode('builder');
+      window.scrollTo({top:0,behavior:'smooth'});
+    }
+    function renderStepper(){
+      const n=state.wizardStep;
+      const percent=(n-1)*25;
+      $$('#stepper .step').forEach((el,idx)=>{
+        el.classList.toggle('active',idx+1===n && state.mode==='builder');
+        el.classList.toggle('done',idx+1<n);
+      });
+      for(let i=1;i<=4;i++){
+        const el=$('#section'+i); el.hidden=i!==n; el.classList.add('wizard-page');
+      }
+      $('#builderPanel').hidden=state.mode!=='builder'||n===5;
+      $('#previewPanel').hidden=state.mode!=='builder'||n!==5;
+      $('#databasePanel').hidden=state.mode!=='data';
+      $('#wizardPrev').disabled=n===1;
+      $('#wizardNext').textContent=n===4?'Generar cuestionario →':'Siguiente →';
+      $('#wizardCount').textContent='Paso '+n+' de 5';
+      $('#pencilPercent').textContent=percent+'%';
+      $('#pencilProgress').style.width=percent+'%';
+      $('#pencilIcon').style.left=Math.max(3,Math.min(97,percent))+'%';
+    }
+
+    function fillInputsFromState(){
+      $('#titleAppSelect').value = state.config.appTitle;
+      $('#studyTitle').value = state.config.studyTitle;
+      $('#faculty').value = state.config.faculty;
+      $('#responsible').value = state.config.responsible;
+      $('#contact').value = state.config.contact;
+      $('#presentationText').value = state.config.presentationText;
+      $('#includeConf').checked = !!state.config.includeConf;
+      $('#requireConsent').checked = !!state.config.requireConsent;
+      $('#confExtra').value = state.config.confExtra;
+      $$('.law-check').forEach(ch => ch.checked = state.config.laws.includes(ch.value));
+      $('#likertStyle').value = state.config.likertStyle;
+      buildLikertTypeSelect();
+      $('#likertType').value = state.config.likertType;
+      $('#appMainTitle').textContent = state.config.appTitle;
+    }
+
+    function captureInputsToState(){
+      state.config.appTitle = $('#titleAppSelect').value;
+      state.config.studyTitle = $('#studyTitle').value.trim();
+      state.config.faculty = $('#faculty').value.trim();
+      state.config.responsible = $('#responsible').value.trim();
+      state.config.contact = $('#contact').value.trim();
+      state.config.presentationText = $('#presentationText').value.trim();
+      state.config.includeConf = $('#includeConf').checked;
+      state.config.requireConsent = $('#requireConsent').checked;
+      state.config.confExtra = $('#confExtra').value.trim();
+      state.config.laws = $$('.law-check:checked').map(x=>x.value);
+      state.config.likertType = $('#likertType').value;
+      state.config.likertStyle = $('#likertStyle').value;
+      $('#appMainTitle').textContent = state.config.appTitle;
+      persist();
+      renderStepper();
+    }
+
+    function buildLikertTypeSelect(){
+      const sel = $('#likertType');
+      sel.innerHTML = '';
+      Object.keys(LIKERT_SETS).forEach(k=>{
+        const opt = document.createElement('option');
+        opt.value = k; opt.textContent = LIKERT_TITLES[k];
+        sel.appendChild(opt);
+      });
+    }
+
+    function renderLikertGallery(){
+      const cont = $('#likertGallery');
+      cont.innerHTML = '';
+      const type = $('#likertType').value || state.config.likertType;
+      const labels = LIKERT_SETS[type];
+      Object.keys(STYLES).forEach(style=>{
+        const card = document.createElement('div');
+        card.className = 'likert-card' + ((state.config.likertStyle===style)?' active':'');
+        card.onclick = ()=>{ $('#likertStyle').value = style; state.config.likertStyle=style; renderLikertGallery(); buildPreview(); persist(); };
+        let visual = '<div class="likert-visual">';
+        if(style==='circles') visual += labels.map((l,i)=>`<div class="bubble">${i+1}</div>`).join('');
+        if(style==='faces') visual += STYLE_ICONS.faces.map(x=>`<div class="face">${x}</div>`).join('');
+        if(style==='stars') visual += STYLE_ICONS.stars.map(x=>`<div class="star">${x}</div>`).join('');
+        if(style==='cards') visual += labels.map((l,i)=>`<div class="bubble" style="width:44px;height:44px;border-radius:14px">${i+1}</div>`).join('');
+        visual = '<div class="likert-visual">'+labels.map((l,i)=>`<img src="${likertJpg(style,i+1)}" width="30" height="30" alt="${i+1}">`).join('')+'</div>';
+        card.innerHTML = `${visual}<div class="card-title">${styleLabel(style)}</div><div class="small">${labels.join(' · ')}</div>`;
+        cont.appendChild(card);
+      });
+    }
+
+    function styleLabel(style){
+      return STYLES[style] || STYLES.circles;
+    }
+
+    const DEMO_PRESETS = [
+      ['edad','Edad','📅','single',['18 a 25 años','26 a 35 años','36 a 45 años','46 a 55 años','56 años a más','Prefiero no responder']],
+      ['sexo','Sexo','👤','single',['Femenino','Masculino','Otro','Prefiero no responder']],
+      ['instruccion','Grado de instrucción','🎓','single',['Sin estudios','Primaria','Secundaria','Superior técnica','Superior universitaria','Posgrado','Prefiero no responder']],
+      ['civil','Estado civil','💍','single',['Soltero(a)','Casado(a)','Conviviente','Divorciado(a)','Viudo(a)','Prefiero no responder']],
+      ['ocupacion','Ocupación','💼','single',['Estudiante','Trabajador(a) dependiente','Trabajador(a) independiente','Sin empleo','Otro','Prefiero no responder']],
+      ['residencia','Lugar de residencia','📍','text',[]],
+      ['ingreso','Ingreso mensual familiar','💰','single',['Menos de S/ 1000','De S/ 1000 a S/ 2000','Más de S/ 2000 hasta S/ 3500','Más de S/ 3500','Prefiero no responder']],
+      ['cliente','Tiempo como cliente','⏱️','single',['Menos de 6 meses','De 6 meses a menos de 1 año','De 1 a 3 años','Más de 3 años']],
+      ['experiencia','Años de labor en la institución','🏢','single',['Menos de 1 año','1 a 5 años','6 a 10 años','11 a 15 años','16 años a más']]
+    ];
+    let editingDemo=null;
+    function demoLocked(){if(state.responses.length){showToast('Exporta y elimina las respuestas antes de modificar el instrumento.');return true}return false}
+    function closeDemoEditor(){editingDemo=null;$('#demoEditor').hidden=true;$('#demoQuestionLabel').value='';$('#demoQuestionOptions').value='';$('#demoQuestionType').value='single'}
+    function openDemoEditor(q){if(demoLocked())return;editingDemo=q?.id||null;$('#demoEditorTitle').textContent=q?'Editar pregunta':'Crear pregunta propia';$('#demoQuestionLabel').value=q?.label||'';$('#demoQuestionType').value=q?.type||'single';$('#demoQuestionOptions').value=(q?.options||[]).join('\n');$('#demoEditor').hidden=false;toggleDemoOptions();$('#demoQuestionLabel').focus()}
+    function toggleDemoOptions(){$('#demoQuestionOptions').closest('.field').hidden=$('#demoQuestionType').value==='text'}
+    function addDemographicQuestion(){
+      if(demoLocked())return;
+      const label=$('#demoQuestionLabel').value.trim(),type=$('#demoQuestionType').value;
+      const options=type==='text'?[]:[...new Set($('#demoQuestionOptions').value.split('\n').map(x=>x.trim()).filter(Boolean))];
+      if(!label){showToast('Escribe la pregunta.');return}if(type!=='text'&&options.length<2){showToast('Agrega al menos dos alternativas.');return}
+      if(editingDemo){const q=state.config.demographics.find(x=>x.id===editingDemo);if(q)Object.assign(q,{label,type,options})}else state.config.demographics.push({id:cryptoRandom(),label,type,options});
+      closeDemoEditor();renderDemographics();buildPreview();persist();renderStepper();
+    }
+    function removeDemographic(id){if(demoLocked())return;state.config.demographics=state.config.demographics.filter(x=>x.id!==id);closeDemoEditor();renderDemographics();buildPreview();persist();renderStepper()}
+    function renderDemographics(){
+      const presets=$('#demoPresets');presets.innerHTML='';
+      for(const [key,label,icon,type,options] of DEMO_PRESETS){
+        const existing=state.config.demographics.find(q=>q.preset===key||q.label.toLowerCase()===label.toLowerCase());
+        const btn=document.createElement('button');btn.type='button';btn.className='demo-tile'+(existing?' chosen':'');btn.setAttribute('aria-pressed',String(!!existing));btn.disabled=!!state.responses.length;
+        btn.innerHTML=`<span class="symbol" aria-hidden="true">${icon}</span><strong>${escapeHtml(label)}</strong><span class="small">${escapeHtml(type==='text'?'Respuesta escrita':options.slice(0,3).join(' · ')+(options.length>3?' …':''))}</span><span class="tile-action">${existing?'✓ Agregada · Editar':'+ Agregar'}</span>`;
+        btn.onclick=()=>{if(demoLocked())return;if(existing){openDemoEditor(existing);return}state.config.demographics.push({id:cryptoRandom(),preset:key,label,type,options:[...options]});renderDemographics();buildPreview();persist();showToast('Pregunta agregada')};presets.appendChild(btn);
+      }
+      const own=document.createElement('button');own.type='button';own.className='demo-tile';own.style.borderStyle='dashed';own.innerHTML='<span class="symbol">✏️</span><strong>Pregunta propia</strong><span class="small">Escribe tu pregunta y alternativas.</span><span class="tile-action">+ Crear</span>';own.disabled=!!state.responses.length;own.onclick=()=>openDemoEditor();presets.appendChild(own);
+      const list=$('#demographicsList');list.innerHTML='<h4 style="margin:0">Preguntas seleccionadas ('+state.config.demographics.length+')</h4>';
+      if(!state.config.demographics.length){list.innerHTML+='<div class="small">Aún no hay preguntas seleccionadas. Este apartado es opcional.</div>';return}
+      state.config.demographics.forEach((q,idx)=>{const div=document.createElement('div');div.className='item-row';div.innerHTML=`<div class="text"><strong>${idx+1}. ${escapeHtml(q.label)}</strong><br><span class="small">${q.type==='text'?'Respuesta corta':q.type==='single'?'Selección única':'Selección múltiple'}${q.options.length?' · '+escapeHtml(q.options.join(' / ')):''}</span></div><div class="demo-list-actions"><button class="btn secondary small">Editar</button><button class="btn ghost small">Eliminar</button></div>`;const [edit,del]=div.querySelectorAll('button');edit.onclick=()=>openDemoEditor(q);del.onclick=()=>removeDemographic(q.id);edit.disabled=del.disabled=!!state.responses.length;list.appendChild(div)})
+    }
+
+    const STYLES={circles:'Círculos numerados',faces:'Caritas expresivas',stars:'Estrellas acumulativas',cards:'Tarjetas suaves',bars:'Barras de intensidad',hearts:'Corazones acumulativos',battery:'Batería progresiva',dots:'Puntos acumulativos',gauge:'Medidor de nivel',blocks:'Bloques de progreso'};
+    function treeFromItems(){
+      const vars=[]; for(const q of state.config.indicators){let v=vars.find(x=>x.name===q.variable);if(!v){v={name:q.variable,dimensions:[]};vars.push(v)}let d=v.dimensions.find(x=>x.name===q.dimension);if(!d){d={name:q.dimension,indicators:[]};v.dimensions.push(d)}let i=d.indicators.find(x=>x.name===q.indicator);if(!i){i={name:q.indicator,items:[]};d.indicators.push(i)}i.items.push({id:q.id,statement:q.statement})}return vars;
+    }
+    function tree(){return state.config.tree ??= treeFromItems()}
+    function syncTree(){state.config.indicators=tree().flatMap(v=>v.dimensions.flatMap(d=>d.indicators.flatMap(i=>i.items.filter(q=>q.statement.trim()).map(q=>({id:q.id,variable:v.name,dimension:d.name,indicator:i.name,statement:normalizeSentence(q.statement)})))));persist();$('#treeCount').textContent=tree().length+' variables · '+state.config.indicators.length+' ítems';}
+    function renderIndicators(){
+      const root=$('#variableTree');root.innerHTML='';
+      const el=(tag,cls,text)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(text)a.textContent=text;return a};
+      const button=(text,fn,cls='btn secondary small')=>{const b=el('button',cls,text);b.type='button';b.onclick=()=>{if(state.responses.length){showToast('Exporta y elimina las respuestas antes de modificar el instrumento.');return}fn();syncTree();renderIndicators();buildPreview()};return b};
+      const field=(obj,key,placeholder,area=false)=>{const e=el(area?'textarea':'input');if(!area)e.type='text';e.placeholder=placeholder;e.value=obj[key];e.disabled=!!state.responses.length;e.oninput=()=>{obj[key]=e.value;syncTree()};return e};
+      const remove=(arr,i)=>{if(confirm('¿Eliminar este apartado y su contenido?'))arr.splice(i,1)};
+      tree().forEach((v,vi)=>{const vc=el('div','tree-variable');const vh=el('div','tree-heading');vh.append(el('span','tree-tag','VARIABLE '+(vi+1)),field(v,'name','Nombre de la variable'),button('Eliminar',()=>remove(tree(),vi),'btn ghost small'));vc.append(vh);
+      v.dimensions.forEach((d,di)=>{const dc=el('div','tree-dimension');const dh=el('div','tree-heading');dh.append(el('span','tree-tag','Dimensión '+(di+1)),field(d,'name','Nombre de la dimensión'),button('Eliminar',()=>remove(v.dimensions,di),'btn ghost small'));dc.append(dh);
+      d.indicators.forEach((i,ii)=>{const ic=el('div','tree-indicator');const ih=el('div','tree-heading');ih.append(el('span','tree-tag','Indicador '+(ii+1)),field(i,'name','Nombre del indicador'),button('Eliminar',()=>remove(d.indicators,ii),'btn ghost small'));ic.append(ih);
+      i.items.forEach((q,qi)=>{const row=el('div','tree-item');row.append(el('span','tree-tag','Ítem '+(qi+1)),field(q,'statement','Escribe una afirmación en primera persona y presente',true),button('Sugerir',()=>{if(!i.name.trim()){showToast('Completa el indicador primero.');return}q.statement='En mi experiencia, valoro '+i.name.toLowerCase()+'.';}),button('×',()=>remove(i.items,qi),'btn ghost small'));ic.append(row)});
+      ic.append(button('＋ Agregar ítem',()=>i.items.push({id:cryptoRandom(),statement:''})));dc.append(ic)});
+      dc.append(button('＋ Agregar indicador',()=>d.indicators.push({name:'',items:[{id:cryptoRandom(),statement:''}]})));vc.append(dc)});
+      vc.append(button('＋ Agregar dimensión',()=>v.dimensions.push({name:'',indicators:[{name:'',items:[{id:cryptoRandom(),statement:''}]}]})));root.append(vc)});
+      if(!tree().length)root.append(el('p','small','Comienza agregando tu primera variable.'));
+      syncTree();
+    }
+    function getLawTexts(){
+      const texts = [];
+      if(state.config.laws.includes('dl604')) texts.push('Decreto Legislativo N.° 604 sobre la confidencialidad de la información estadística.');
+      if(state.config.laws.includes('secret')) texts.push('Principio de secreto estadístico: la información individual no se divulga.');
+      if(state.config.laws.includes('ley29733')) texts.push('Ley N.° 29733 de Protección de Datos Personales y su reglamento.');
+      return texts;
+    }
+
+    function buildPreview(){
+      captureInputsToState();
+      const c = state.config;
+      const likertLabels = LIKERT_SETS[c.likertType];
+      const print = $('#printPage');
+      const laws = getLawTexts();
+
+      let socioHTML = '';
+      if(c.demographics.length===0){
+        socioHTML = '<div class="small">No se agregaron datos generales todavía.</div>';
+      } else {
+        socioHTML = c.demographics.map((q,idx)=>{
+          const choices = q.type==='text'
+            ? '<div style="margin-top:6px;border-bottom:1px solid #777;height:18px"></div>'
+            : `<div class="choices">${q.options.map(opt=>`<div class="choice">${q.type==='multi'?'<span class="checkbox-box"></span>':'<span class="radio-box"></span>'}<span>${escapeHtml(opt)}</span></div>`).join('')}</div>`;
+          return `<div class="socio-row"><div>${idx+1}.</div><div><strong>${escapeHtml(q.label)}:</strong>${choices}</div></div>`;
+        }).join('');
+      }
+
+      let itemsRows = '';
+      if(c.indicators.length===0){
+        itemsRows = `<tr><td colspan="6" class="tiny-center">Aún no se agregaron ítems.</td></tr>`;
+      } else {
+        itemsRows = c.indicators.map((item,idx)=>{
+          const cells = likertLabels.map((lab,i)=>`<td class="tiny-center"><div class="num-circle">${i+1}</div><div style="font-size:10px;line-height:1.2">${escapeHtml(lab)}</div></td>`).join('');
+          return `<tr><td class="statement"><strong>${idx+1}.</strong> ${escapeHtml(item.statement)}</td>${cells}</tr>`;
+        }).join('');
+      }
+
+      const title = c.studyTitle || 'Título del cuestionario';
+      const faculty = c.faculty || 'Facultad';
+      const responsible = c.responsible || 'Responsable no especificado';
+      const presentation = c.presentationText || 'Estimado participante: el presente cuestionario tiene fines académicos. Se solicita responder con sinceridad. Marque una sola alternativa por cada afirmación.';
+      const conf = c.includeConf ? `<div class="block"><h4>Confidencialidad</h4><div style="font-size:12.5px;line-height:1.5">La información recopilada será tratada con reserva y utilizada exclusivamente con fines académicos e investigativos. ${laws.join(' ')} ${escapeHtml(c.confExtra||'')}</div></div>` : '';
+
+      print.innerHTML = `
+        <div class="print-head">
+          <div class="uni">Universidad Nacional Santiago Antúnez de Mayolo</div>
+          <div class="fac">${escapeHtml(faculty)}</div>
+          <div class="title">ANEXO: CUESTIONARIO<br>${escapeHtml(title)}</div>
+          <div class="subtitle">Responsable de la investigación: <strong>${escapeHtml(responsible)}</strong>${c.contact?` · Contacto: ${escapeHtml(c.contact)}`:''}</div>
+        </div>
+
+        <div class="block"><h4>1. Inicio, presentación y confidencialidad</h4><div style="font-size:12.5px;line-height:1.55">${escapeHtml(presentation)}</div>${conf}</div>
+
+        <div class="block"><h4>2. Datos generales</h4>${socioHTML}</div>
+
+        <div class="block"><h4>3. Cuadro del cuestionario</h4>
+          <table class="survey-table">
+            <thead><tr><th>Afirmaciones</th>${likertLabels.map((l,i)=>`<th><img src="${likertJpg(c.likertStyle,i+1)}" width="36" height="36" alt=""><div class="likert-head">${i+1} · ${escapeHtml(l)}</div></th>`).join('')}</tr></thead>
+            <tbody>${itemsRows}</tbody>
+          </table>
+        </div>
+
+        <div class="block"><h4>4. Escala Likert (1 a 5)</h4><div style="font-size:12.5px;line-height:1.55">Tipo de escala seleccionada: <strong>${escapeHtml(LIKERT_TITLES[c.likertType])}</strong>. Estilo visual sugerido: <strong>${escapeHtml(styleLabel(c.likertStyle))}</strong>.</div></div>
+      `;
+      renderStepper();
+    }
+
+    function buildRespondentView(){
+      captureInputsToState();
+      const c = state.config;
+      const rc = state.currentResponse;
+      if(!rc.participantCode) rc.participantCode = 'P-' + String(state.responses.length + 1).padStart(3,'0');
+      const cont = $('#respondentContainer');
+      const labels = LIKERT_SETS[c.likertType];
+
+      if(c.indicators.length===0){
+        cont.innerHTML = '<div class="small">Primero debes crear el cuestionario y agregar al menos un ítem.</div>';
+        return;
+      }
+
+      const total = c.indicators.length;
+      const idx = Math.min(state.currentRespondIndex, total + 1);
+
+      if(idx===0){
+        const laws = getLawTexts();
+        cont.innerHTML = `
+          <div class="survey-card">
+            <div class="question-title">${escapeHtml(c.studyTitle || 'Cuestionario')}</div>
+            <div class="question-sub">${escapeHtml(c.presentationText || 'Complete el siguiente cuestionario.')}</div>
+            ${c.includeConf ? `<div class="section-card" style="margin-top:16px"><h3 style="font-size:16px">Confidencialidad</h3><div class="small" style="font-size:13px;line-height:1.55">La información será tratada con fines académicos y de manera reservada. ${escapeHtml((laws.join(' ') + ' ' + (c.confExtra||'')).trim())}</div>${c.requireConsent?`<div class="checkline" style="margin-top:12px"><input type="checkbox" id="respConsent" ${rc.consent?'checked':''}/><div><strong>Acepto participar voluntariamente</strong><div class="hint">Debes marcar esta casilla para continuar.</div></div></div>`:''}</div>`:''}
+            <fieldset id="respMeta" style="border:0;padding:0;margin:14px 0" ${c.includeConf && c.requireConsent && !rc.consent?'disabled':''}><div class="meta-grid"><div class="field"><label class="lbl">Código del participante</label><input type="text" id="respParticipantCode" readonly value="${escapeHtml(rc.participantCode)}"></div>${c.demographics.map((q,di)=>respFieldHTML(q, rc.demographics[q.id], di)).join('')}</div></fieldset>
+            <div class="respond-nav"><button class="btn" id="btnStartSurvey">Iniciar cuestionario</button></div>
+          </div>
+        `;
+        attachRespMetaEvents();
+        $('#btnStartSurvey').onclick = ()=>{
+          syncResponseMeta();
+          if(c.requireConsent && c.includeConf && !state.currentResponse.consent){ showToast('Debes aceptar la confidencialidad para continuar.'); return; }
+          state.currentRespondIndex = 1;
+          buildRespondentView();
+        };
+        return;
+      }
+
+      if(idx>=1 && idx<=total){
+        const item = c.indicators[idx-1];
+        const answered = Object.keys(rc.answers).length;
+        const progress = Math.round(((idx-1)/total)*100);
+        cont.innerHTML = `
+          <div class="survey-top">
+            <div>
+              <div class="pill">Pregunta ${idx} de ${total}</div>
+            </div>
+            <div class="progress-card">
+              <div class="pencil-mini"><strong>${answered} respondidas</strong><span class="small">Avance del participante</span></div>
+              <div class="progress-bar"><span style="width:${progress}%"></span></div>
+            </div>
+          </div>
+          <div class="survey-card" style="margin-top:16px">
+            <div class="question-title">${escapeHtml(item.statement)}</div>
+            <div class="question-sub">Selecciona la alternativa que mejor represente tu opinión.</div>
+            <div class="answer-grid" id="answerGrid">${labels.map((lab,i)=>answerOptionHTML(i+1,lab,c.likertStyle,rc.answers[item.id])).join('')}</div>
+            <div class="respond-nav">
+              <button class="btn secondary" id="btnPrevQ">Anterior</button>
+              <button class="btn" id="btnNextQ">${idx===total?'Finalizar':'Siguiente'}</button>
+            </div>
+          </div>
+        `;
+        $$('#answerGrid .answer-option').forEach(opt=>{
+          opt.onclick = ()=>{
+            rc.answers[item.id] = Number(opt.dataset.value);
+            buildRespondentView();
+          };
+        });
+        $('#btnPrevQ').onclick = ()=>{ state.currentRespondIndex = Math.max(0, idx-1); buildRespondentView(); };
+        $('#btnNextQ').onclick = ()=>{
+          if(!rc.answers[item.id]){ showToast('Selecciona una respuesta para continuar.'); return; }
+          if(idx===total){ state.currentRespondIndex = total + 1; buildRespondentView(); }
+          else { state.currentRespondIndex = idx + 1; buildRespondentView(); }
+        };
+        return;
+      }
+
+      const complete = Math.round((Object.keys(rc.answers).length / c.indicators.length) * 100);
+      cont.innerHTML = `
+        <div class="survey-card" style="text-align:center">
+          <div style="font-size:58px;margin-bottom:10px">🎉</div>
+          <div class="question-title">¡Cuestionario completado!</div>
+          <div class="question-sub">Has respondido el ${complete}% del cuestionario.</div>
+          <div class="respond-nav" style="justify-content:center">
+            <button class="btn success" id="btnFinishSave">Guardar respuesta</button>
+            <button class="btn secondary" id="btnNewParticipant">Nuevo participante</button>
+          </div>
+        </div>
+      `;
+      $('#btnFinishSave').onclick = saveCurrentResponse;
+      $('#btnNewParticipant').onclick = ()=>{
+        saveCurrentResponse(false);
+        resetCurrentResponse();
+        buildRespondentView();
+      };
+    }
+
+    function respFieldHTML(q, value, di){
+      if(q.type==='text'){
+        return `<div class="field"><label class="lbl">${escapeHtml(q.label)}</label><input type="text" data-demoid="${q.id}" class="resp-demo-input" value="${escapeHtml(value || '')}"></div>`;
+      }
+      const options = q.options.map(opt=>{
+        const checked = q.type==='single'
+          ? value===opt
+          : Array.isArray(value) && value.includes(opt);
+        const t = q.type==='single' ? 'radio' : 'checkbox';
+        return `<label style="display:block;margin-bottom:8px"><input type="${t}" name="demo_${di}_${q.id}" data-demoid="${q.id}" class="resp-demo-${q.type}" value="${escapeHtml(opt)}" ${checked?'checked':''}> ${escapeHtml(opt)}</label>`;
+      }).join('');
+      return `<div class="field"><label class="lbl">${escapeHtml(q.label)}</label><div class="section-card" style="padding:12px;margin:0">${options}</div></div>`;
+    }
+
+    function attachRespMetaEvents(){
+      const code = $('#respParticipantCode');
+      if(code) code.oninput = ()=> state.currentResponse.participantCode = code.value.trim();
+      const consent = $('#respConsent');
+      if(consent) consent.onchange = ()=>{state.currentResponse.consent = consent.checked; $('#respMeta').disabled=!consent.checked;};
+      $$('.resp-demo-input').forEach(inp=>inp.oninput = ()=> state.currentResponse.demographics[inp.dataset.demoid] = inp.value);
+      $$('.resp-demo-single').forEach(inp=>inp.onchange = ()=>{
+        if(inp.checked) state.currentResponse.demographics[inp.dataset.demoid] = inp.value;
+      });
+      $$('.resp-demo-multi').forEach(inp=>inp.onchange = ()=>{
+        const id = inp.dataset.demoid;
+        const current = Array.isArray(state.currentResponse.demographics[id]) ? [...state.currentResponse.demographics[id]] : [];
+        if(inp.checked && !current.includes(inp.value)) current.push(inp.value);
+        if(!inp.checked){ const ix = current.indexOf(inp.value); if(ix>=0) current.splice(ix,1); }
+        state.currentResponse.demographics[id] = current;
+      });
+    }
+
+    function syncResponseMeta(){
+      if(!$('#respParticipantCode')) return;
+      const code = $('#respParticipantCode'); if(code) state.currentResponse.participantCode = code.value.trim();
+      const consent = $('#respConsent'); if(consent) state.currentResponse.consent = consent.checked;
+      $$('.resp-demo-input').forEach(inp=> state.currentResponse.demographics[inp.dataset.demoid] = inp.value);
+      state.config.demographics.forEach((q,di)=>{
+        if(q.type==='single'){
+          const checked = document.querySelector(`input[name="demo_${di}_${q.id}"]:checked`);
+          state.currentResponse.demographics[q.id] = checked ? checked.value : '';
+        }
+        if(q.type==='multi'){
+          const vals = Array.from(document.querySelectorAll(`input[name="demo_${di}_${q.id}"]:checked`)).map(x=>x.value);
+          state.currentResponse.demographics[q.id] = vals;
+        }
+      });
+    }
+
+    const jpgCache = {};
+    function likertJpg(style,n){
+      const key=style+n; if(jpgCache[key])return jpgCache[key];
+      const cv=document.createElement('canvas');cv.width=160;cv.height=160;
+      const x=cv.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,160,160);
+      const colors=['#f4b7c3','#f5d0b6','#f6e5b0','#cbe4bc','#a8d9c8'];
+      x.fillStyle=colors[n-1];x.beginPath();x.arc(80,80,66,0,Math.PI*2);x.fill();
+      x.fillStyle='#46415a';x.strokeStyle='#46415a';x.lineWidth=6;x.lineCap='round';
+      if(style==='faces'){
+        for(const eye of [55,105]){x.beginPath();x.arc(eye,64,7,0,Math.PI*2);x.fill()}
+        x.beginPath();x.moveTo(49,108);x.quadraticCurveTo(80,[60,85,108,132,152][n-1],111,108);x.stroke();
+      }else if(['stars','bars','hearts','battery','dots','gauge','blocks','cards'].includes(style)){
+        x.fillStyle='#ffffff';x.fillRect(0,0,160,160);x.fillStyle='#f6f5fb';x.beginPath();x.roundRect(4,4,152,152,20);x.fill();
+        const strong=['#e8899a','#edaa69','#e6ba4c','#8ebd70','#43aa82'][n-1];const pale='#dfe3ed';
+        const star=(cx,cy,r)=>{x.beginPath();for(let j=0;j<10;j++){let a=-Math.PI/2+j*Math.PI/5,rr=j%2?r*.45:r;j?x.lineTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr):x.moveTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr)}x.closePath();x.fill()};
+        if(style==='bars'){for(let j=0;j<5;j++){let h=26+j*17;x.fillStyle=j<n?strong:pale;x.beginPath();x.roundRect(24+j*24,116-h,18,h,5);x.fill()}}
+        if(style==='stars'){for(let j=0;j<5;j++){x.fillStyle=j<n?'#e9af3c':pale;star(24+j*28,73,14)}}
+        if(style==='hearts'){x.font='30px Arial';x.textAlign='center';for(let j=0;j<5;j++){x.fillStyle=j<n?strong:pale;x.fillText('♥',24+j*28,83)}}
+        if(style==='dots'||style==='blocks'){for(let j=0;j<5;j++){x.fillStyle=j<n?strong:pale;x.beginPath();if(style==='dots')x.arc(24+j*28,77,10,0,Math.PI*2);else x.roundRect(14+j*28,53,22,47,5);x.fill()}}
+        if(style==='battery'){x.strokeStyle='#8794aa';x.lineWidth=4;x.strokeRect(16,50,124,53);x.fillStyle='#8794aa';x.fillRect(141,65,6,22);for(let j=0;j<5;j++){x.fillStyle=j<n?strong:pale;x.fillRect(22+j*23,56,19,41)}}
+        if(style==='gauge'){x.lineWidth=12;x.lineCap='round';for(let j=0;j<5;j++){x.strokeStyle=j<n?strong:pale;x.beginPath();x.arc(80,95,52,Math.PI+j*Math.PI/5+.045,Math.PI+(j+1)*Math.PI/5-.045);x.stroke()}}
+        if(style==='cards'){x.fillStyle=colors[n-1];x.beginPath();x.roundRect(36,25,88,82,18);x.fill();x.fillStyle='#46415a';x.font='bold 44px Arial';x.textAlign='center';x.fillText(n,80,81)}
+        x.fillStyle='#514765';x.font='bold 22px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText('NIVEL '+n,80,133);
+      }else{x.font='bold 64px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText(n,80,82)}
+      return jpgCache[key]=cv.toDataURL('image/jpeg',.9);
+    }
+    function answerOptionHTML(value,label,style,selected){
+      return `<button type="button" class="answer-option${selected===value?' active':''}" data-value="${value}" aria-pressed="${selected===value}"><img src="${likertJpg(style,value)}" alt="" width="80" height="80"><div class="big" style="font-size:20px">${value}</div><div class="txt">${escapeHtml(label)}</div></button>`;
+    }
+
+    function saveCurrentResponse(showSavedMsg = true){
+      syncResponseMeta();
+      const c = state.config;
+      const total = c.indicators.length;
+      if(c.requireConsent && c.includeConf && !state.currentResponse.consent){ showToast('Falta marcar la aceptación.'); return; }
+      if(!total || !c.indicators.every(i=>[1,2,3,4,5].includes(state.currentResponse.answers[i.id]))){ showToast('Aún faltan respuestas por completar.'); return; }
+      const payload = JSON.parse(JSON.stringify(state.currentResponse));
+      payload.id = cryptoRandom();
+      payload.date = new Date().toLocaleString();
+      state.responses.push(payload);
+      persist();
+      renderResponsesTable();
+      if(showSavedMsg) showToast('Respuesta guardada correctamente.');
+      resetCurrentResponse();
+      state.currentRespondIndex = 0;
+      buildRespondentView();
+    }
+
+    function resetCurrentResponse(){
+      state.currentResponse = { participantCode:'P-' + String(state.responses.length + 1).padStart(3,'0'), consent:false, demographics:{}, answers:{} };
+    }
+
+    function renderResponsesTable(){
+      const wrap = $('#responsesTableWrap');
+      if(!wrap) return;
+      if(state.responses.length===0){ wrap.innerHTML = '<div class="small">No hay respuestas guardadas todavía.</div>'; return; }
+      const headers = ['Participante','Fecha',...state.config.demographics.map((d,idx)=>d.label),...state.config.indicators.map((i,idx)=>'P'+(idx+1))];
+      const rows = state.responses.map(r=>[
+        r.participantCode || '',
+        r.date || '',
+        ...state.config.demographics.map(d=> Array.isArray(r.demographics[d.id]) ? r.demographics[d.id].join(', ') : (r.demographics[d.id] || '')),
+        ...state.config.indicators.map(i=> r.answers[i.id] || '')
+      ]);
+      let html = '<div style="overflow:auto"><table class="survey-table"><thead><tr>'+headers.map(h=>`<th>${escapeHtml(h)}</th>`).join('')+'</tr></thead><tbody>';
+      html += rows.map(r=>'<tr>'+r.map(c=>`<td>${escapeHtml(String(c))}</td>`).join('')+'</tr>').join('');
+      html += '</tbody></table></div>';
+      wrap.innerHTML = html;
+    }
+
+    function exportExcel(){
+      captureInputsToState();
+      const wb = XLSX.utils.book_new();
+      const c = state.config;
+      const headers = ['Participante','Fecha','Aceptó confidencialidad',...c.demographics.map(d=>d.label),...c.indicators.map((x,idx)=>'P'+(idx+1))];
+      const data = [headers];
+      state.responses.forEach(r=>{
+        data.push([
+          r.participantCode || '',
+          r.date || '',
+          r.consent ? 'Sí' : 'No',
+          ...c.demographics.map(d=> Array.isArray(r.demographics[d.id]) ? r.demographics[d.id].join(', ') : (r.demographics[d.id] || '')),
+          ...c.indicators.map(i=> r.answers[i.id] || '')
+        ]);
+      });
+      const ws1 = XLSX.utils.aoa_to_sheet(data);
+      XLSX.utils.book_append_sheet(wb, ws1, 'Respuestas');
+
+      const dict = [['Código','Variable','Dimensión','Indicador','Afirmación']];
+      c.indicators.forEach((i,idx)=>dict.push(['P'+(idx+1),i.variable||'',i.dimension||'',i.indicator||'',i.statement||'']));
+      const ws2 = XLSX.utils.aoa_to_sheet(dict);
+      XLSX.utils.book_append_sheet(wb, ws2, 'Diccionario');
+
+      const scale = [['Valor','Etiqueta','Tipo de escala','Estilo visual']];
+      LIKERT_SETS[c.likertType].forEach((lab,idx)=>scale.push([idx+1,lab,LIKERT_TITLES[c.likertType],styleLabel(c.likertStyle)]));
+      const ws3 = XLSX.utils.aoa_to_sheet(scale);
+      XLSX.utils.book_append_sheet(wb, ws3, 'Escala Likert');
+
+      const info = [
+        ['Campo','Valor'],
+        ['Título del cuestionario', c.studyTitle],
+        ['Facultad', c.faculty],
+        ['Responsable', c.responsible],
+        ['Contacto', c.contact],
+        ['Confidencialidad', c.includeConf ? 'Sí' : 'No'],
+        ['Aceptación obligatoria', c.requireConsent ? 'Sí' : 'No']
+      ];
+      const ws4 = XLSX.utils.aoa_to_sheet(info);
+      XLSX.utils.book_append_sheet(wb, ws4, 'Configuración');
+
+      XLSX.writeFile(wb, 'respuestas_cuestionario_likert.xlsx');
+    }
+
+    async function exportPreviewPNG(){
+      const target = $('#printPage');
+      const canvas = await html2canvas(target, {scale:2, backgroundColor:'#ffffff'});
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = 'vista_cuestionario.png';
+      a.click();
+    }
+
+    function loadDemo(){
+      if(state.responses.length){showToast('Exporta y elimina las respuestas antes de cargar otro instrumento.');return}
+      state.config.appTitle = 'Generador de cuestionarios Likert';
+      state.config.studyTitle = 'Cuestionario sobre calidad digital y productividad de los directivos académicos';
+      state.config.faculty = 'Facultad de Administración';
+      state.config.responsible = 'Equipo de investigación';
+      state.config.contact = '';
+      state.config.presentationText = 'Estimado participante: el presente cuestionario tiene fines académicos. Su participación es voluntaria. Lea cada afirmación y marque una sola alternativa según su percepción.';
+      state.config.includeConf = true;
+      state.config.requireConsent = true;
+      state.config.confExtra = 'Sus respuestas serán tratadas de forma confidencial y solo se utilizarán para fines académicos.';
+      state.config.laws = ['dl604','secret','ley29733'];
+      state.config.demographics = [
+        {id:cryptoRandom(), label:'Sexo', type:'single', options:['Femenino','Masculino']},
+        {id:cryptoRandom(), label:'Años de labor en la institución', type:'single', options:['1 a 5 años','6 a 10 años','11 a 15 años','16 años a más']},
+        {id:cryptoRandom(), label:'Grado de instrucción', type:'single', options:['Bachiller','Título universitario','Maestría','Doctorado']},
+        {id:cryptoRandom(), label:'Categoría', type:'single', options:['Decano','Director de Departamento','Director de Escuela']}
+      ];
+      state.config.indicators = [
+        {id:cryptoRandom(), variable:'Calidad digital', dimension:'Capacitación', indicator:'Capacitaciones en TIC', statement:'La universidad me brinda diversas capacitaciones respecto al uso de las tecnologías de información.'},
+        {id:cryptoRandom(), variable:'Calidad digital', dimension:'Formación', indicator:'Formación en TIC', statement:'La universidad me anima a tener un alto grado de familiarización con las tecnologías.'},
+        {id:cryptoRandom(), variable:'Calidad digital', dimension:'Información', indicator:'Información actualizada', statement:'En mi trabajo me brindan información actualizada sobre la existencia o desarrollo del uso apropiado de las TIC.'},
+        {id:cryptoRandom(), variable:'Calidad digital', dimension:'Motivación', indicator:'Ambiente de apoyo', statement:'En la universidad existe una cultura positiva y de apoyo a las TIC, por eso me motiva a utilizarlas diariamente.'}
+      ];
+      delete state.config.tree;
+      state.config.likertType = 'frequency';
+      state.config.likertStyle = 'circles';
+      fillInputsFromState();
+      renderDemographics();
+      renderIndicators();
+      renderLikertGallery();
+      buildPreview();
+      persist();
+      showToast('Se cargó un ejemplo de cuestionario.');
+    }
+
+    function resetAll(){
+      if(state.responses.length){showToast('Exporta y elimina las respuestas antes de limpiar el instrumento.');return}
+      if(!confirm('¿Deseas limpiar la configuración actual?')) return;
+      localStorage.removeItem('likertAppConfig_v2');
+      state.config = {
+        appTitle: 'Generador de cuestionarios Likert', studyTitle: '', faculty: '', responsible: '', contact: '', presentationText: '', includeConf: true, requireConsent: true, confExtra: '', laws:['dl604','secret','ley29733'], demographics: [], indicators: [], likertType: 'agreement', likertStyle:'circles'
+      };
+      fillInputsFromState();
+      renderDemographics();
+      renderIndicators();
+      renderLikertGallery();
+      buildPreview();
+      showToast('Se limpió la configuración.');
+    }
+
+    function deleteResponses(){
+      if(!confirm('¿Deseas borrar todas las respuestas guardadas?')) return;
+      state.responses = [];
+      persist();
+      renderResponsesTable();
+      resetCurrentResponse();
+      showToast('Se borraron las respuestas.');
+    }
+
+    function normalizeSentence(str){
+      str = str.trim();
+      if(!str) return str;
+      str = str.charAt(0).toUpperCase() + str.slice(1);
+      if(!/[.!?]$/.test(str)) str += '.';
+      return str;
+    }
+
+    function escapeHtml(str){
+      return String(str)
+        .replaceAll('&','&amp;')
+        .replaceAll('<','&lt;')
+        .replaceAll('>','&gt;')
+        .replaceAll('"','&quot;')
+        .replaceAll("'",'&#39;');
+    }
+
+    function cryptoRandom(){
+      return 'id-' + Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4);
+    }
+
+    // Events
+    function bindEvents(){
+      $('#modeBuilderBtn').onclick = ()=>setMode('builder');
+      $('#modeRespondBtn').onclick = ()=>setMode('respondent');
+      $('#btnLoadDemo').onclick = loadDemo;
+      $('#btnSaveConfig').onclick = ()=>{ captureInputsToState(); showToast('Configuración guardada.'); };
+      $('#btnResetAll').onclick = resetAll;
+      $('#btnAddDemoQuestion').onclick = addDemographicQuestion;
+      $('#cancelDemoEdit').onclick=closeDemoEditor;
+      $('#demoQuestionType').onchange=toggleDemoOptions;
+      $('#addVariable').onclick=()=>{if(state.responses.length){showToast('Exporta y elimina las respuestas antes de modificar el instrumento.');return}tree().push({name:'',dimensions:[{name:'',indicators:[{name:'',items:[{id:cryptoRandom(),statement:''}]}]}]});renderIndicators();};
+      $('#likertType').onchange = ()=>{ if(state.responses.length){$('#likertType').value=state.config.likertType;showToast('No cambies la escala con respuestas registradas.');return} captureInputsToState(); renderLikertGallery(); buildPreview(); };
+      $('#likertStyle').onchange = ()=>{ captureInputsToState(); renderLikertGallery(); buildPreview(); };
+      ['titleAppSelect','studyTitle','faculty','responsible','contact','presentationText','includeConf','requireConsent','confExtra'].forEach(id=>{
+        const el = document.getElementById(id);
+        el.addEventListener('input', ()=>{ captureInputsToState(); buildPreview(); });
+        el.addEventListener('change', ()=>{ captureInputsToState(); buildPreview(); });
+      });
+      $$('.law-check').forEach(ch=> ch.onchange = ()=>{ captureInputsToState(); buildPreview(); });
+      $('#btnBuildPreview').onclick = buildPreview;
+      $('#btnPrint').onclick = ()=>window.print();
+      $('#btnExportPNG').onclick = exportPreviewPNG;
+      $('#btnExportExcel').onclick = exportExcel;
+      $('#btnBackToBuilder').onclick = ()=>setMode('builder');
+      $('#btnSaveResponse').onclick = saveCurrentResponse;
+      $('#btnRefreshTable').onclick = renderResponsesTable;
+      $('#btnDeleteResponses').onclick = deleteResponses;
+      $$('#stepper .step').forEach(step=> step.onclick = ()=>goStep(Number(step.dataset.step)));
+      $('#wizardPrev').onclick=()=>goStep(state.wizardStep-1);
+      $('#wizardNext').onclick=()=>goStep(state.wizardStep+1);
+      $('#previewBack').onclick=()=>goStep(4);
+      $('#previewRespond').onclick=()=>setMode('respondent');
+      $('#modeDataBtn').onclick=()=>setMode('data');
+      $('#dataExcel').onclick=exportExcel;
+
+    }
+
+    function init(){
+      loadPersisted();
+      buildLikertTypeSelect();
+      fillInputsFromState();
+      renderDemographics();
+      renderIndicators();
+      renderLikertGallery();
+      resetCurrentResponse();
+      buildPreview();
+      bindEvents();
+      renderResponsesTable();
+    }
+
+    init();
+    renderStepper();
+  </script>
+</body>
+</html>
